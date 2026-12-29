@@ -53,6 +53,25 @@
         .modal { display: none; backdrop-filter: blur(5px); }
         .modal.active { display: flex; }
     </style>
+    <style>
+        :is(a[href],button,input,textarea,select,summary,[tabindex],[role="button"]):focus-visible {
+            outline: 3px solid #0e7490 !important;
+            outline-offset: 3px;
+            box-shadow: 0 0 0 3px #fff !important;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: .01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: .01ms !important;
+                scroll-behavior: auto !important;
+            }
+        }
+        @supports (height: 100dvh) {
+            .h-screen { height: 100dvh; }
+            .min-h-screen { min-height: 100dvh; }
+        }
+    </style>
 </head>
 <body class="min-h-screen flex flex-col items-center justify-center p-4 selection:bg-green-900 selection:text-green-100 relative">
     
@@ -528,12 +547,22 @@
         }
 
         // BUCLE DEL RELOJ
+        let deadline = 0, errorTimer;
+        function resetError() {
+            clearTimeout(errorTimer);
+            elForm.classList.remove('shake');
+            elInput.classList.remove('border-red-500', 'text-red-500', 'bg-red-900/20');
+            elErrorMsg.classList.add('hidden');
+        }
+        elInput.addEventListener('input', resetError);
         function startTimer() {
             elTimerContainer.classList.remove('hidden');
             elTimerDisplay.textContent = formatTime(timeLeft);
             
+            clearInterval(timerInterval);
+            deadline = Date.now() + timeLeft * 1000;
             timerInterval = setInterval(() => {
-                timeLeft--;
+                timeLeft = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
                 elTimerDisplay.textContent = formatTime(timeLeft);
                 
                 if (timeLeft <= 600) { // Menos de 10 minutos
@@ -549,6 +578,7 @@
 
         // INICIAR JUEGO
         window.startGame = function() {
+            if (currentStage !== 0) return;
             elStage0.classList.add('hidden');
             elGameStage.classList.remove('hidden');
             elGameStage.classList.add('flex');
@@ -559,6 +589,7 @@
 
         // CARGAR FASE
         function loadStage() {
+            resetError();
             elLevelDisplay.textContent = currentStage;
             
             // Render barras de progreso
@@ -597,6 +628,10 @@
         // COMPROBAR CONTRASEÑA
         elForm.addEventListener('submit', (e) => {
             e.preventDefault();
+            if (!deadline) return;
+            timeLeft = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+            if (!timeLeft) return gameOver();
+            resetError();
             const attempt = elInput.value.trim().toUpperCase();
             
             if (attempt === PASSWORDS[currentStage]) {
@@ -613,13 +648,8 @@
                 elInput.classList.add('border-red-500', 'text-red-500', 'bg-red-900/20');
                 elErrorMsg.classList.remove('hidden');
                 
-                setTimeout(() => {
-                    elForm.classList.remove('shake');
-                    elInput.classList.remove('border-red-500', 'text-red-500', 'bg-red-900/20');
-                    elErrorMsg.classList.add('hidden');
-                    elInput.value = '';
-                    elInput.focus();
-                }, 1500);
+                elInput.select();
+                errorTimer = setTimeout(resetError, 1500);
             }
         });
 
@@ -629,6 +659,9 @@
 
         // ESTADO GANAR
         function winGame() {
+            deadline = 0;
+            resetError();
+            closeModal();
             clearInterval(timerInterval);
             elGameStage.classList.remove('flex');
             elGameStage.classList.add('hidden');
@@ -640,6 +673,10 @@
 
         // ESTADO PERDER
         function gameOver() {
+            clearInterval(timerInterval);
+            deadline = 0;
+            resetError();
+            closeModal();
             elGameStage.classList.remove('flex');
             elGameStage.classList.add('hidden');
             elStageFail.classList.remove('hidden');
